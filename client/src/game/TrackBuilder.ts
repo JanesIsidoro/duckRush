@@ -1,14 +1,135 @@
 import * as THREE from 'three';
-import type { TrackData } from '@duckrush/shared';
+import type { TrackData, BankDecorSpec, WaterfallSpec } from '@duckrush/shared';
+import { CLOUD_COUNT, TRACK_LENGTH } from '@duckrush/shared';
 
 export interface TrackMeshes {
   group: THREE.Group;
   finishZ: number;
 }
 
-// Builds the river/bank/rock/finish-line geometry from deterministic track
-// data. Rocks are a single InstancedMesh so a few hundred rocks cost one
-// draw call, important for mobile GPU budgets.
+function buildTrees(trees: BankDecorSpec[]): THREE.Object3D[] {
+  const objects: THREE.Object3D[] = [];
+  const byVariant: BankDecorSpec[][] = [[], []];
+  for (const tree of trees) byVariant[tree.variant % 2].push(tree);
+
+  const trunkGeo = new THREE.CylinderGeometry(0.15, 0.2, 1.4, 6);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1 });
+  const trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.max(trees.length, 1));
+
+  const coneGeo = new THREE.ConeGeometry(1, 2.2, 7);
+  const coneMat = new THREE.MeshStandardMaterial({ color: 0x2f7a3f, roughness: 0.95 });
+  const coneMesh = new THREE.InstancedMesh(coneGeo, coneMat, Math.max(byVariant[0].length, 1));
+
+  const sphereGeo = new THREE.IcosahedronGeometry(1, 0);
+  const sphereMat = new THREE.MeshStandardMaterial({ color: 0x3d8f4c, roughness: 0.95 });
+  const sphereMesh = new THREE.InstancedMesh(sphereGeo, sphereMat, Math.max(byVariant[1].length, 1));
+
+  const dummy = new THREE.Object3D();
+  trees.forEach((tree, i) => {
+    dummy.position.set(tree.x, tree.scale * 0.7, tree.z);
+    dummy.rotation.set(0, tree.rotationY, 0);
+    dummy.scale.setScalar(tree.scale);
+    dummy.updateMatrix();
+    trunkMesh.setMatrixAt(i, dummy.matrix);
+  });
+  trunkMesh.instanceMatrix.needsUpdate = true;
+  objects.push(trunkMesh);
+
+  byVariant[0].forEach((tree, i) => {
+    dummy.position.set(tree.x, tree.scale * 2.1, tree.z);
+    dummy.rotation.set(0, tree.rotationY, 0);
+    dummy.scale.setScalar(tree.scale);
+    dummy.updateMatrix();
+    coneMesh.setMatrixAt(i, dummy.matrix);
+  });
+  coneMesh.instanceMatrix.needsUpdate = true;
+  objects.push(coneMesh);
+
+  byVariant[1].forEach((tree, i) => {
+    dummy.position.set(tree.x, tree.scale * 1.9, tree.z);
+    dummy.rotation.set(0, tree.rotationY, 0);
+    dummy.scale.setScalar(tree.scale * 1.1);
+    dummy.updateMatrix();
+    sphereMesh.setMatrixAt(i, dummy.matrix);
+  });
+  sphereMesh.instanceMatrix.needsUpdate = true;
+  objects.push(sphereMesh);
+
+  return objects;
+}
+
+function buildPlants(plants: BankDecorSpec[]): THREE.Object3D {
+  const geo = new THREE.IcosahedronGeometry(0.5, 0);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x5cb85c, roughness: 1 });
+  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(plants.length, 1));
+  const dummy = new THREE.Object3D();
+  plants.forEach((plant, i) => {
+    dummy.position.set(plant.x, plant.scale * 0.4, plant.z);
+    dummy.rotation.set(0, plant.rotationY, 0);
+    dummy.scale.set(plant.scale, plant.scale * 0.7, plant.scale);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  return mesh;
+}
+
+function buildWaterfalls(waterfalls: WaterfallSpec[], riverWidth: number): THREE.Object3D[] {
+  const objects: THREE.Object3D[] = [];
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x6f6f68, roughness: 1 });
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: 0xbfe8ff,
+    transparent: true,
+    opacity: 0.75,
+    roughness: 0.2,
+    side: THREE.DoubleSide,
+  });
+
+  for (const fall of waterfalls) {
+    const bankX = fall.side * (riverWidth / 2);
+    const outward = fall.side * 3 * fall.scale;
+
+    const ledge = new THREE.Mesh(new THREE.BoxGeometry(3 * fall.scale, 2.5 * fall.scale, 2 * fall.scale), rockMat);
+    ledge.position.set(bankX + outward * 0.6, 1.2 * fall.scale, fall.z);
+    objects.push(ledge);
+
+    const cascade = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.6 * fall.scale, 3 * fall.scale),
+      waterMat,
+    );
+    cascade.rotation.y = fall.side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    cascade.position.set(bankX + fall.side * 0.1, 1.4 * fall.scale, fall.z);
+    objects.push(cascade);
+  }
+
+  return objects;
+}
+
+function buildClouds(): THREE.Object3D {
+  const geo = new THREE.IcosahedronGeometry(3, 0);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
+  const mesh = new THREE.InstancedMesh(geo, mat, CLOUD_COUNT);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < CLOUD_COUNT; i++) {
+    dummy.position.set(
+      (Math.random() - 0.5) * 90,
+      28 + Math.random() * 12,
+      Math.random() * (TRACK_LENGTH + 60) - 30,
+    );
+    dummy.rotation.set(0, Math.random() * Math.PI, 0);
+    const scale = 1.4 + Math.random() * 2;
+    dummy.scale.set(scale * 1.6, scale * 0.6, scale);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  return mesh;
+}
+
+// Builds the river/bank/rock/finish-line geometry plus cosmetic scenery
+// (trees, plants, waterfalls, clouds) from deterministic track data.
+// Decorations use InstancedMesh so hundreds of them cost only a handful of
+// draw calls, important for mobile GPU budgets.
 export function buildTrack(track: TrackData): TrackMeshes {
   const group = new THREE.Group();
 
@@ -42,6 +163,11 @@ export function buildTrack(track: TrackData): TrackMeshes {
   });
   rockMesh.instanceMatrix.needsUpdate = true;
   group.add(rockMesh);
+
+  for (const obj of buildTrees(track.trees)) group.add(obj);
+  group.add(buildPlants(track.plants));
+  for (const obj of buildWaterfalls(track.waterfalls, track.width)) group.add(obj);
+  group.add(buildClouds());
 
   const finishGeo = new THREE.PlaneGeometry(track.width, 1.5);
   const finishMat = new THREE.MeshBasicMaterial({

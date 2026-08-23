@@ -6,6 +6,7 @@ export type RoomPhase = 'lobby' | 'countdown' | 'racing' | 'results';
 export interface PlayerInfo {
   id: PlayerId;
   name: string;
+  color: string;
   isHost: boolean;
   connected: boolean;
   ready: boolean;

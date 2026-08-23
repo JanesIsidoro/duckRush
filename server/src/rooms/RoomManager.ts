@@ -11,12 +11,12 @@ export class RoomManager {
   private readonly rooms = new Map<RoomCode, Room>();
   private cleanupTimer: NodeJS.Timeout | null = null;
 
-  createRoom(hostWs: WebSocket, hostName: string): Room {
+  createRoom(hostWs: WebSocket, hostName: string, hostColor: string): Room {
     let code = generateRoomCode();
     while (this.rooms.has(code)) {
       code = generateRoomCode();
     }
-    const room = new Room(code, randomSeed(), hostWs, hostName);
+    const room = new Room(code, randomSeed(), hostWs, hostName, hostColor);
     this.rooms.set(code, room);
     logger.info(`room created: ${code}`);
     return room;

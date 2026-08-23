@@ -2,8 +2,8 @@ import type { PlayerId, RoomCode, RoomSnapshot, RaceResultEntry } from './gameSt
 
 // ---- Client -> Server ----
 export type ClientMessage =
-  | { type: 'createRoom'; name: string }
-  | { type: 'joinRoom'; code: RoomCode; name: string }
+  | { type: 'createRoom'; name: string; color: string }
+  | { type: 'joinRoom'; code: RoomCode; name: string; color: string }
   | { type: 'setReady'; ready: boolean }
   | { type: 'startRace' } // host only; server validates
   | { type: 'raceUpdate'; t: number; x: number; z: number; hdg: number; hit?: boolean }

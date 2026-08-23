@@ -1,4 +1,4 @@
-import { generateTrack, TRACK_LENGTH, RACE_UPDATE_HZ } from '@duckrush/shared';
+import { generateTrack, TRACK_LENGTH, RACE_UPDATE_HZ, DEFAULT_DUCK_COLOR } from '@duckrush/shared';
 import type { ServerMessage } from '@duckrush/shared';
 import type { Session } from '../net/session';
 import type { InputManager } from '../input/InputManager';
@@ -7,6 +7,7 @@ import { buildTrack } from '../game/TrackBuilder';
 import { Duck } from '../game/Duck';
 import { GhostDuck } from '../game/GhostDuck';
 import { CollisionSystem } from '../game/Collision';
+import { checkDuckCollisions } from '../game/DuckCollision';
 import { ChaseCamera } from '../game/Camera';
 import { FinishLine } from '../game/FinishLine';
 import { GameLoop } from '../game/GameLoop';
@@ -40,7 +41,8 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
   const trackMeshes = buildTrack(track);
   rig.scene.add(trackMeshes.group);
 
-  const duck = new Duck(0);
+  const ownColor = session.room.players.find((p) => p.id === session.playerId)?.color ?? DEFAULT_DUCK_COLOR;
+  const duck = new Duck(0, ownColor);
   rig.scene.add(duck.mesh);
 
   const ghosts = new Map<string, GhostDuck>();
@@ -48,7 +50,7 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
     let ghost = ghosts.get(playerId);
     if (!ghost) {
       const info = session.room.players.find((p) => p.id === playerId);
-      ghost = new GhostDuck(playerId, info?.name ?? 'Player');
+      ghost = new GhostDuck(playerId, info?.name ?? 'Player', info?.color ?? DEFAULT_DUCK_COLOR);
       ghosts.set(playerId, ghost);
       rig.scene.add(ghost.mesh);
     }
@@ -83,7 +85,9 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
       const steer = input.getSteerValue();
       duck.update(dt, steer, now);
 
-      const hit = collisions.check(duck, now);
+      const rockHit = collisions.check(duck, now);
+      const duckHit = !rockHit && checkDuckCollisions(duck, ghosts.values(), now);
+      const hit = rockHit || duckHit;
       if (hit) {
         hitFlash.classList.add('active');
         window.clearTimeout(hitFlashTimeout);

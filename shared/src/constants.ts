@@ -22,6 +22,38 @@ export const HIT_SLOWDOWN_MS = 400;
 export const HIT_LATERAL_IMPULSE = 2.5;
 export const HIT_IMMUNITY_MS = 600;
 
+// Duck-vs-duck collision (each client applies this to its own duck only
+// when it detects an overlap with a ghost — see plan's relay-model notes)
+export const DUCK_HIT_SPEED_MULTIPLIER = 0.5;
+export const DUCK_HIT_SLOWDOWN_MS = 300;
+export const DUCK_HIT_LATERAL_IMPULSE = 3;
+export const DUCK_HIT_IMMUNITY_MS = 500;
+
+// Duck customization — a fixed palette keeps ghost/local rendering simple
+// and guarantees every client can render every player's chosen color
+// without transmitting arbitrary strings.
+export const DUCK_COLORS = [
+  '#ffcc33', // yellow (default)
+  '#ff5c5c', // red
+  '#4fb0ff', // blue
+  '#57d68d', // green
+  '#c774ff', // purple
+  '#ff9640', // orange
+  '#ff7ab8', // pink
+  '#37c9c1', // teal
+] as const;
+export const DEFAULT_DUCK_COLOR = DUCK_COLORS[0];
+
+// Environment decoration (purely cosmetic, generated deterministically from
+// the same seed so every client sees the same scenery — but never affects
+// collision/gameplay, so nothing here is transmitted over the network).
+export const TREE_COUNT = 90;
+export const PLANT_COUNT = 140;
+export const WATERFALL_COUNT = 3;
+export const CLOUD_COUNT = 14;
+export const BANK_DECOR_MIN_OFFSET = 1.5; // gap from the water's edge
+export const BANK_DECOR_MAX_OFFSET = 9;
+
 // Networking
 export const RACE_UPDATE_HZ = 10;
 export const RACE_TIMEOUT_MS = 3 * 60 * 1000;

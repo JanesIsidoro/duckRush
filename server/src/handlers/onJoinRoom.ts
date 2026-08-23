@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@duckrush/shared';
 import type { RoomManager } from '../rooms/RoomManager';
 import type { ConnectionContext } from './types';
-import { sanitizeName } from './types';
+import { sanitizeColor, sanitizeName } from './types';
 
 export function onJoinRoom(
   ws: WebSocket,
@@ -18,7 +18,7 @@ export function onJoinRoom(
     return;
   }
 
-  const result = room.addPlayer(ws, sanitizeName(msg.name));
+  const result = room.addPlayer(ws, sanitizeName(msg.name), sanitizeColor(msg.color));
   if ('error' in result) {
     ws.send(JSON.stringify({ type: 'errorMsg', code: 'JOIN_FAILED', message: result.error }));
     return;

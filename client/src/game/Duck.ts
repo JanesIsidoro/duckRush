@@ -6,9 +6,11 @@ import {
   RIVER_WIDTH,
   HIT_SPEED_MULTIPLIER,
   HIT_SLOWDOWN_MS,
+  HIT_IMMUNITY_MS,
+  DEFAULT_DUCK_COLOR,
 } from '@duckrush/shared';
 
-export function buildDuckMesh(bodyColor = 0xffcc33): THREE.Group {
+export function buildDuckMesh(bodyColor: THREE.ColorRepresentation = DEFAULT_DUCK_COLOR): THREE.Group {
   const group = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.6 });
   const body = new THREE.Mesh(new THREE.SphereGeometry(DUCK_RADIUS, 16, 12), bodyMat);
@@ -40,8 +42,8 @@ export class Duck {
   private immuneUntil = 0;
   private lateralImpulse = 0;
 
-  constructor(startZ = 0) {
-    this.mesh = buildDuckMesh();
+  constructor(startZ = 0, color: THREE.ColorRepresentation = DEFAULT_DUCK_COLOR) {
+    this.mesh = buildDuckMesh(color);
     this.z = startZ;
     this.syncMesh();
   }
@@ -50,10 +52,16 @@ export class Duck {
     return nowMs >= this.immuneUntil;
   }
 
-  applyHitPenalty(nowMs: number, awayFromX: number) {
-    this.speedMultiplier = HIT_SPEED_MULTIPLIER;
-    this.slowdownUntil = nowMs + HIT_SLOWDOWN_MS;
-    this.immuneUntil = nowMs + Math.max(HIT_SLOWDOWN_MS, 600);
+  applyHitPenalty(
+    nowMs: number,
+    awayFromX: number,
+    speedMultiplier: number = HIT_SPEED_MULTIPLIER,
+    slowdownMs: number = HIT_SLOWDOWN_MS,
+    immunityMs: number = HIT_IMMUNITY_MS,
+  ) {
+    this.speedMultiplier = speedMultiplier;
+    this.slowdownUntil = nowMs + slowdownMs;
+    this.immuneUntil = nowMs + Math.max(slowdownMs, immunityMs);
     this.lateralImpulse += awayFromX;
   }
 

@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 import type { ClientMessage } from '@duckrush/shared';
 import type { RoomManager } from '../rooms/RoomManager';
 import type { ConnectionContext } from './types';
-import { sanitizeName } from './types';
+import { sanitizeColor, sanitizeName } from './types';
 import { makeQrDataUrl } from '../qr';
 
 export async function onCreateRoom(
@@ -13,7 +13,7 @@ export async function onCreateRoom(
 ) {
   if (ctx.roomCode) return; // already in a room on this connection
 
-  const room = roomManager.createRoom(ws, sanitizeName(msg.name));
+  const room = roomManager.createRoom(ws, sanitizeName(msg.name), sanitizeColor(msg.color));
   ctx.playerId = room.hostPlayerId;
   ctx.roomCode = room.code;
 

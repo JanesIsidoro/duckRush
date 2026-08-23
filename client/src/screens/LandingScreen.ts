@@ -1,10 +1,12 @@
 import type { ServerMessage } from '@duckrush/shared';
+import { DEFAULT_DUCK_COLOR, DUCK_COLORS } from '@duckrush/shared';
 import { SocketClient } from '../net/SocketClient';
 import type { Session } from '../net/session';
 import { clearOverlay, el, getOverlay } from '../ui/overlay';
 import { showLobbyScreen } from './LobbyScreen';
 
 const NAME_STORAGE_KEY = 'duckrush:name';
+const COLOR_STORAGE_KEY = 'duckrush:color';
 
 function waitForOneOf<T extends ServerMessage['type']>(
   socket: SocketClient,
@@ -46,6 +48,41 @@ export function showLandingScreen(joinCode?: string) {
     'background:rgba(255,255,255,0.08);color:#fff;font-size:16px;margin-bottom:4px;';
   card.appendChild(input);
 
+  const colorLabel = el('p', '', 'Duck color');
+  colorLabel.style.cssText = 'font-size:12px;opacity:0.75;margin:10px 0 6px;text-align:left;';
+  card.appendChild(colorLabel);
+
+  const swatchRow = el('div', '');
+  swatchRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:4px;';
+  card.appendChild(swatchRow);
+
+  const storedColor = localStorage.getItem(COLOR_STORAGE_KEY);
+  let selectedColor = (DUCK_COLORS as readonly string[]).includes(storedColor ?? '')
+    ? (storedColor as string)
+    : DEFAULT_DUCK_COLOR;
+
+  const swatchButtons = DUCK_COLORS.map((color) => {
+    const swatch = document.createElement('button');
+    swatch.type = 'button';
+    swatch.style.cssText =
+      `width:34px;height:34px;border-radius:50%;background:${color};cursor:pointer;` +
+      'box-sizing:border-box;border:3px solid transparent;';
+    swatch.addEventListener('click', () => {
+      selectedColor = color;
+      localStorage.setItem(COLOR_STORAGE_KEY, color);
+      updateSwatchSelection();
+    });
+    swatchRow.appendChild(swatch);
+    return { color, el: swatch };
+  });
+
+  function updateSwatchSelection() {
+    for (const { color, el: swatchEl } of swatchButtons) {
+      swatchEl.style.borderColor = color === selectedColor ? '#fff' : 'transparent';
+    }
+  }
+  updateSwatchSelection();
+
   const submitBtn = el('button', 'btn', joinCode ? 'Join Race' : 'Host a Race');
   card.appendChild(submitBtn);
 
@@ -68,9 +105,9 @@ export function showLandingScreen(joinCode?: string) {
 
       const responsePromise = waitForOneOf(socket, ['joined', 'errorMsg']);
       if (joinCode) {
-        socket.send({ type: 'joinRoom', code: joinCode, name });
+        socket.send({ type: 'joinRoom', code: joinCode, name, color: selectedColor });
       } else {
-        socket.send({ type: 'createRoom', name });
+        socket.send({ type: 'createRoom', name, color: selectedColor });
       }
       const response = await responsePromise;
 

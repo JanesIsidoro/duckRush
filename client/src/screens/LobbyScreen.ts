@@ -78,8 +78,11 @@ export function showLobbyScreen(session: Session) {
     playerList.innerHTML = room.players
       .map((p) => {
         const tag = p.id === room.hostId ? ' (host)' : '';
-        const dot = p.connected ? '🟢' : '⚪';
-        return `<div>${dot} ${p.name}${tag}</div>`;
+        const connectedDot = p.connected ? '' : ' (offline)';
+        return `<div style="display:flex;align-items:center;gap:8px;padding:3px 0;">
+          <span style="width:14px;height:14px;border-radius:50%;background:${p.color};flex-shrink:0;"></span>
+          <span>${p.name}${tag}${connectedDot}</span>
+        </div>`;
       })
       .join('');
   }

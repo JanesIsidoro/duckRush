@@ -1,7 +1,7 @@
 import * as THREE from 'three';
+import { DEFAULT_DUCK_COLOR } from '@duckrush/shared';
 import { buildDuckMesh } from './Duck';
 
-const GHOST_COLOR = 0x66c2ff;
 const STALE_HIDE_MS = 3000;
 
 // Remote players' ducks are never locally simulated — just visual "ghosts"
@@ -19,9 +19,13 @@ export class GhostDuck {
   private lastReceivedAt = 0;
   private hasSample = false;
 
-  constructor(readonly playerId: string, name: string) {
+  constructor(
+    readonly playerId: string,
+    name: string,
+    color: THREE.ColorRepresentation = DEFAULT_DUCK_COLOR,
+  ) {
     this.name = name;
-    this.mesh = buildDuckMesh(GHOST_COLOR);
+    this.mesh = buildDuckMesh(color);
     this.mesh.visible = false;
   }
 
@@ -55,5 +59,17 @@ export class GhostDuck {
 
   get progressZ(): number {
     return this.displayZ;
+  }
+
+  get x(): number {
+    return this.displayX;
+  }
+
+  get z(): number {
+    return this.displayZ;
+  }
+
+  get isVisible(): boolean {
+    return this.mesh.visible;
   }
 }

@@ -9,6 +9,11 @@ import {
   ROCK_MIN_RADIUS,
   ROCK_MAX_RADIUS,
   ROCK_NAVIGABLE_BAND,
+  TREE_COUNT,
+  PLANT_COUNT,
+  WATERFALL_COUNT,
+  BANK_DECOR_MIN_OFFSET,
+  BANK_DECOR_MAX_OFFSET,
 } from './constants';
 
 export interface RockSpec {
@@ -17,16 +22,47 @@ export interface RockSpec {
   radius: number;
 }
 
+export interface BankDecorSpec {
+  x: number;
+  z: number;
+  side: -1 | 1;
+  scale: number;
+  rotationY: number;
+  variant: number;
+}
+
+export interface WaterfallSpec {
+  z: number;
+  side: -1 | 1;
+  scale: number;
+}
+
 export interface TrackData {
   seed: number;
   length: number;
   width: number;
   rocks: RockSpec[];
+  trees: BankDecorSpec[];
+  plants: BankDecorSpec[];
+  waterfalls: WaterfallSpec[];
 }
 
-// Pure, deterministic: same seed always yields the same rocks. Both the
-// server (for DNF/timeout bookkeeping) and every client call this directly
-// with the room's seed rather than transmitting the rock list over the wire.
+function randomBankDecor(rng: () => number, minScale: number, maxScale: number): BankDecorSpec {
+  const side: -1 | 1 = rng() < 0.5 ? -1 : 1;
+  const offset = BANK_DECOR_MIN_OFFSET + rng() * (BANK_DECOR_MAX_OFFSET - BANK_DECOR_MIN_OFFSET);
+  const x = side * (RIVER_WIDTH / 2 + offset);
+  const z = rng() * TRACK_LENGTH;
+  const scale = minScale + rng() * (maxScale - minScale);
+  const rotationY = rng() * Math.PI * 2;
+  const variant = Math.floor(rng() * 3);
+  return { x, z, side, scale, rotationY, variant };
+}
+
+// Pure, deterministic: same seed always yields the same rocks and scenery.
+// Both the server (for DNF/timeout bookkeeping) and every client call this
+// directly with the room's seed rather than transmitting any of it over the
+// wire. Decorations are cosmetic only (no collision), but are still driven
+// off the shared seed so every player sees the same landmarks.
 export function generateTrack(seed: number): TrackData {
   const rng = mulberry32(seed);
   const rocks: RockSpec[] = [];
@@ -42,5 +78,32 @@ export function generateTrack(seed: number): TrackData {
     rocks.push({ x, z, radius });
   }
 
-  return { seed, length: TRACK_LENGTH, width: RIVER_WIDTH, rocks };
+  const trees: BankDecorSpec[] = [];
+  for (let i = 0; i < TREE_COUNT; i++) {
+    trees.push(randomBankDecor(rng, 0.8, 1.5));
+  }
+
+  const plants: BankDecorSpec[] = [];
+  for (let i = 0; i < PLANT_COUNT; i++) {
+    plants.push(randomBankDecor(rng, 0.4, 0.9));
+  }
+
+  const waterfalls: WaterfallSpec[] = [];
+  for (let i = 0; i < WATERFALL_COUNT; i++) {
+    const segment = TRACK_LENGTH / (WATERFALL_COUNT + 1);
+    const wz = segment * (i + 1) + (rng() - 0.5) * segment * 0.4;
+    const side: -1 | 1 = rng() < 0.5 ? -1 : 1;
+    const scale = 0.9 + rng() * 0.6;
+    waterfalls.push({ z: wz, side, scale });
+  }
+
+  return {
+    seed,
+    length: TRACK_LENGTH,
+    width: RIVER_WIDTH,
+    rocks,
+    trees,
+    plants,
+    waterfalls,
+  };
 }
