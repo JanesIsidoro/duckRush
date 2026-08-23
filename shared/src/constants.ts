@@ -59,10 +59,17 @@ export const DEFAULT_ACCESSORY = ACCESSORY_IDS[0];
 // collision/gameplay, so nothing here is transmitted over the network).
 export const TREE_COUNT = 90;
 export const PLANT_COUNT = 140;
-export const WATERFALL_COUNT = 3;
+export const WATERFALL_COUNT = 5;
 export const CLOUD_COUNT = 14;
 export const BANK_DECOR_MIN_OFFSET = 1.5; // gap from the water's edge
 export const BANK_DECOR_MAX_OFFSET = 9;
+
+// The race ends by widening the river into a lake around the finish line.
+export const LAKE_RADIUS = RIVER_WIDTH * 1.5;
+// After crossing the finish line, the duck keeps gliding forward briefly
+// (decaying speed) instead of stopping dead on the line, so it visibly
+// coasts out into the lake.
+export const FINISH_COAST_DECAY = 1.4; // higher = stops sooner
 
 // Networking
 export const RACE_UPDATE_HZ = 10;

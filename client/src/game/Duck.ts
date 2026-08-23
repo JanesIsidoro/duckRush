@@ -150,6 +150,15 @@ export class Duck {
     if (this.wingR) this.wingR.rotation.z = -WING_BASE_Z - flap;
   }
 
+  // Used after crossing the finish line: keeps gliding forward (caller
+  // decays the distance passed in) so the duck visibly coasts into the
+  // lake instead of stopping dead on the line.
+  coastForward(deltaZ: number, nowMs: number) {
+    this.z += deltaZ;
+    this.animateWings(nowMs);
+    this.syncMesh();
+  }
+
   private syncMesh() {
     this.mesh.position.set(this.x, 0, this.z);
     this.mesh.rotation.y = -this.heading;

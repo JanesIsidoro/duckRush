@@ -2,6 +2,7 @@ import type { RoomSnapshot } from '@duckrush/shared';
 import type { Session } from '../net/session';
 import { isHost } from '../net/session';
 import { InputManager } from '../input/InputManager';
+import { quackSynth } from '../audio/QuackSynth';
 import { clearOverlay, el, getOverlay } from '../ui/overlay';
 import { showCountdownScreen } from './CountdownScreen';
 
@@ -10,6 +11,10 @@ export function showLobbyScreen(session: Session) {
   const overlay = getOverlay();
   const host = isHost(session);
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
+
+  // First tap anywhere in the lobby unlocks audio playback (browser
+  // autoplay policies require a user gesture before any sound can play).
+  document.addEventListener('pointerdown', () => quackSynth.unlock(), { once: true });
 
   const panel = el('div', 'centered-panel');
   const card = el('div', 'panel-card');

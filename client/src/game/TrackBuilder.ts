@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { TrackData, BankDecorSpec, WaterfallSpec } from '@duckrush/shared';
-import { CLOUD_COUNT, TRACK_LENGTH } from '@duckrush/shared';
+import { CLOUD_COUNT, LAKE_RADIUS, TRACK_LENGTH } from '@duckrush/shared';
 
 export interface TrackMeshes {
   group: THREE.Group;
@@ -126,6 +126,15 @@ function buildClouds(): THREE.Object3D {
   return mesh;
 }
 
+function buildLake(trackLength: number): THREE.Object3D {
+  const geo = new THREE.CircleGeometry(LAKE_RADIUS, 48);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x1f6fb0, roughness: 0.3 });
+  const lake = new THREE.Mesh(geo, mat);
+  lake.rotation.x = -Math.PI / 2;
+  lake.position.set(0, 0.005, trackLength + LAKE_RADIUS * 0.45);
+  return lake;
+}
+
 // Builds the river/bank/rock/finish-line geometry plus cosmetic scenery
 // (trees, plants, waterfalls, clouds) from deterministic track data.
 // Decorations use InstancedMesh so hundreds of them cost only a handful of
@@ -168,6 +177,7 @@ export function buildTrack(track: TrackData): TrackMeshes {
   group.add(buildPlants(track.plants));
   for (const obj of buildWaterfalls(track.waterfalls, track.width)) group.add(obj);
   group.add(buildClouds());
+  group.add(buildLake(track.length));
 
   const finishGeo = new THREE.PlaneGeometry(track.width, 1.5);
   const finishMat = new THREE.MeshBasicMaterial({

@@ -1,4 +1,11 @@
-import { generateTrack, TRACK_LENGTH, RACE_UPDATE_HZ, DEFAULT_DUCK_COLOR } from '@duckrush/shared';
+import {
+  generateTrack,
+  TRACK_LENGTH,
+  RACE_UPDATE_HZ,
+  DEFAULT_DUCK_COLOR,
+  FORWARD_SPEED,
+  FINISH_COAST_DECAY,
+} from '@duckrush/shared';
 import type { ServerMessage } from '@duckrush/shared';
 import type { Session } from '../net/session';
 import type { InputManager } from '../input/InputManager';
@@ -11,6 +18,7 @@ import { checkDuckCollisions } from '../game/DuckCollision';
 import { ChaseCamera } from '../game/Camera';
 import { FinishLine } from '../game/FinishLine';
 import { GameLoop } from '../game/GameLoop';
+import { quackSynth } from '../audio/QuackSynth';
 import { clearOverlay, el, getOverlay } from '../ui/overlay';
 import { showResultsScreen } from './ResultsScreen';
 
@@ -63,12 +71,14 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
 
   const raceStartPerf = performance.now();
   let hasFinished = false;
+  let coastSpeed = 0;
   let lastSendAt = 0;
   const sendIntervalMs = 1000 / RACE_UPDATE_HZ;
 
   const offMessages = session.socket.on((m) => {
     if (m.type === 'peerUpdate') {
       getGhost(m.playerId).receive(m.x, m.z, m.hdg);
+      if (m.hit) quackSynth.play(0.3);
     } else if (m.type === 'roomUpdate') {
       session.room = m.room;
     } else if (m.type === 'results') {
@@ -89,6 +99,7 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
       const duckHit = !rockHit && checkDuckCollisions(duck, ghosts.values(), now);
       const hit = rockHit || duckHit;
       if (hit) {
+        quackSynth.play(0.6);
         hitFlash.classList.add('active');
         window.clearTimeout(hitFlashTimeout);
         hitFlashTimeout = window.setTimeout(() => hitFlash.classList.remove('active'), 150);
@@ -110,9 +121,14 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
 
       if (finishLine.check(duck)) {
         hasFinished = true;
+        coastSpeed = FORWARD_SPEED * 0.6;
         waitingBanner.style.display = 'block';
         session.socket.send({ type: 'finish', finishTimeMs: now - raceStartPerf });
       }
+    } else if (coastSpeed > 0.05) {
+      // Glide forward into the lake instead of stopping dead on the line.
+      duck.coastForward(coastSpeed * dt, now);
+      coastSpeed *= Math.max(0, 1 - dt * FINISH_COAST_DECAY);
     }
 
     for (const ghost of ghosts.values()) ghost.update(dt, now);
