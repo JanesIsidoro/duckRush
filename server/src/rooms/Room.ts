@@ -8,6 +8,7 @@ import type {
   RoomSnapshot,
   RaceResultEntry,
   ServerMessage,
+  DuckCosmetics,
 } from '@duckrush/shared';
 import { COUNTDOWN_LEAD_MS, MAX_PLAYERS_PER_ROOM, RACE_TIMEOUT_MS } from '@duckrush/shared';
 import { logger } from '../logger';
@@ -35,14 +36,14 @@ export class Room {
   private raceTimeoutTimer: NodeJS.Timeout | null = null;
   lastActivity = Date.now();
 
-  constructor(code: RoomCode, seed: number, hostWs: WebSocket, hostName: string, hostColor: string) {
+  constructor(code: RoomCode, seed: number, hostWs: WebSocket, hostName: string, hostCosmetics: DuckCosmetics) {
     this.code = code;
     this.seed = seed;
     const hostId = randomUUID();
     this.hostId = hostId;
     this.players.set(hostId, {
       ws: hostWs,
-      info: { id: hostId, name: hostName, color: hostColor, isHost: true, connected: true, ready: false },
+      info: { id: hostId, name: hostName, ...hostCosmetics, isHost: true, connected: true, ready: false },
     });
   }
 
@@ -50,13 +51,13 @@ export class Room {
     return this.hostId;
   }
 
-  addPlayer(ws: WebSocket, name: string, color: string): PlayerInfo | { error: string } {
+  addPlayer(ws: WebSocket, name: string, cosmetics: DuckCosmetics): PlayerInfo | { error: string } {
     if (this.phase !== 'lobby') return { error: 'Race already started' };
     const connectedCount = [...this.players.values()].filter((p) => p.info.connected).length;
     if (connectedCount >= MAX_PLAYERS_PER_ROOM) return { error: 'Room is full' };
 
     const id = randomUUID();
-    const info: PlayerInfo = { id, name, color, isHost: false, connected: true, ready: false };
+    const info: PlayerInfo = { id, name, ...cosmetics, isHost: false, connected: true, ready: false };
     this.players.set(id, { ws, info });
     this.touch();
     return info;

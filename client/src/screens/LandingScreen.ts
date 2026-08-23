@@ -1,5 +1,14 @@
 import type { ServerMessage } from '@duckrush/shared';
-import { DEFAULT_DUCK_COLOR, DUCK_COLORS } from '@duckrush/shared';
+import {
+  ACCESSORY_IDS,
+  DEFAULT_ACCESSORY,
+  DEFAULT_DUCK_COLOR,
+  DEFAULT_HAT,
+  DEFAULT_NECKWEAR,
+  DUCK_COLORS,
+  HAT_IDS,
+  NECKWEAR_IDS,
+} from '@duckrush/shared';
 import { SocketClient } from '../net/SocketClient';
 import type { Session } from '../net/session';
 import { clearOverlay, el, getOverlay } from '../ui/overlay';
@@ -7,6 +16,29 @@ import { showLobbyScreen } from './LobbyScreen';
 
 const NAME_STORAGE_KEY = 'duckrush:name';
 const COLOR_STORAGE_KEY = 'duckrush:color';
+const HAT_STORAGE_KEY = 'duckrush:hat';
+const NECKWEAR_STORAGE_KEY = 'duckrush:neckwear';
+const ACCESSORY_STORAGE_KEY = 'duckrush:accessory';
+
+const HAT_LABELS: Record<string, string> = {
+  none: '🚫 None',
+  tophat: '🎩 Top Hat',
+  cap: '🧢 Cap',
+  crown: '👑 Crown',
+  party: '🎉 Party',
+};
+const NECKWEAR_LABELS: Record<string, string> = {
+  none: '🚫 None',
+  bowtie: '🎀 Bow Tie',
+  scarf: '🧣 Scarf',
+  lei: '🌺 Lei',
+};
+const ACCESSORY_LABELS: Record<string, string> = {
+  none: '🚫 None',
+  sunglasses: '🕶️ Shades',
+  flower: '🌸 Flower',
+  backpack: '🎒 Backpack',
+};
 
 function waitForOneOf<T extends ServerMessage['type']>(
   socket: SocketClient,
@@ -26,6 +58,56 @@ function waitForOneOf<T extends ServerMessage['type']>(
       }
     });
   });
+}
+
+function buildChipRow(
+  card: Element,
+  label: string,
+  ids: readonly string[],
+  labels: Record<string, string>,
+  storageKey: string,
+  defaultId: string,
+): { get value(): string } {
+  const rowLabel = el('p', '', label);
+  rowLabel.style.cssText = 'font-size:12px;opacity:0.75;margin:10px 0 6px;text-align:left;';
+  card.appendChild(rowLabel);
+
+  const row = el('div', '');
+  row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px;';
+  card.appendChild(row);
+
+  const stored = localStorage.getItem(storageKey);
+  let selected = ids.includes(stored ?? '') ? (stored as string) : defaultId;
+
+  const chips = ids.map((id) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.textContent = labels[id] ?? id;
+    chip.style.cssText =
+      'padding:7px 10px;border-radius:20px;font-size:12px;cursor:pointer;' +
+      'background:rgba(255,255,255,0.08);color:#fff;border:2px solid transparent;';
+    chip.addEventListener('click', () => {
+      selected = id;
+      localStorage.setItem(storageKey, id);
+      updateChipSelection();
+    });
+    row.appendChild(chip);
+    return { id, el: chip };
+  });
+
+  function updateChipSelection() {
+    for (const { id, el: chipEl } of chips) {
+      chipEl.style.borderColor = id === selected ? '#ffcc33' : 'transparent';
+      chipEl.style.background = id === selected ? 'rgba(255,204,51,0.18)' : 'rgba(255,255,255,0.08)';
+    }
+  }
+  updateChipSelection();
+
+  return {
+    get value() {
+      return selected;
+    },
+  };
 }
 
 export function showLandingScreen(joinCode?: string) {
@@ -83,6 +165,24 @@ export function showLandingScreen(joinCode?: string) {
   }
   updateSwatchSelection();
 
+  const hatPicker = buildChipRow(card, 'Hat', HAT_IDS, HAT_LABELS, HAT_STORAGE_KEY, DEFAULT_HAT);
+  const neckwearPicker = buildChipRow(
+    card,
+    'Neckwear',
+    NECKWEAR_IDS,
+    NECKWEAR_LABELS,
+    NECKWEAR_STORAGE_KEY,
+    DEFAULT_NECKWEAR,
+  );
+  const accessoryPicker = buildChipRow(
+    card,
+    'Accessory',
+    ACCESSORY_IDS,
+    ACCESSORY_LABELS,
+    ACCESSORY_STORAGE_KEY,
+    DEFAULT_ACCESSORY,
+  );
+
   const submitBtn = el('button', 'btn', joinCode ? 'Join Race' : 'Host a Race');
   card.appendChild(submitBtn);
 
@@ -103,11 +203,18 @@ export function showLandingScreen(joinCode?: string) {
       await socket.connect();
       status.textContent = joinCode ? 'Joining room…' : 'Creating room…';
 
+      const cosmetics = {
+        color: selectedColor,
+        hat: hatPicker.value,
+        neckwear: neckwearPicker.value,
+        accessory: accessoryPicker.value,
+      };
+
       const responsePromise = waitForOneOf(socket, ['joined', 'errorMsg']);
       if (joinCode) {
-        socket.send({ type: 'joinRoom', code: joinCode, name, color: selectedColor });
+        socket.send({ type: 'joinRoom', code: joinCode, name, ...cosmetics });
       } else {
-        socket.send({ type: 'createRoom', name, color: selectedColor });
+        socket.send({ type: 'createRoom', name, ...cosmetics });
       }
       const response = await responsePromise;
 

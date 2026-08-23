@@ -7,6 +7,9 @@ export interface PlayerInfo {
   id: PlayerId;
   name: string;
   color: string;
+  hat: string;
+  neckwear: string;
+  accessory: string;
   isHost: boolean;
   connected: boolean;
   ready: boolean;

@@ -41,8 +41,8 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
   const trackMeshes = buildTrack(track);
   rig.scene.add(trackMeshes.group);
 
-  const ownColor = session.room.players.find((p) => p.id === session.playerId)?.color ?? DEFAULT_DUCK_COLOR;
-  const duck = new Duck(0, ownColor);
+  const ownInfo = session.room.players.find((p) => p.id === session.playerId);
+  const duck = new Duck(0, ownInfo?.color ?? DEFAULT_DUCK_COLOR, ownInfo);
   rig.scene.add(duck.mesh);
 
   const ghosts = new Map<string, GhostDuck>();
@@ -50,7 +50,7 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
     let ghost = ghosts.get(playerId);
     if (!ghost) {
       const info = session.room.players.find((p) => p.id === playerId);
-      ghost = new GhostDuck(playerId, info?.name ?? 'Player', info?.color ?? DEFAULT_DUCK_COLOR);
+      ghost = new GhostDuck(playerId, info?.name ?? 'Player', info?.color ?? DEFAULT_DUCK_COLOR, info);
       ghosts.set(playerId, ghost);
       rig.scene.add(ghost.mesh);
     }

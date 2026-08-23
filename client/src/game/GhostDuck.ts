@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DEFAULT_DUCK_COLOR } from '@duckrush/shared';
-import { buildDuckMesh } from './Duck';
+import type { DuckCosmeticIds } from './Duck';
+import { buildDuckMesh, WING_BASE_Z } from './Duck';
 
 const STALE_HIDE_MS = 3000;
 
@@ -18,15 +19,20 @@ export class GhostDuck {
   private displayHdg = 0;
   private lastReceivedAt = 0;
   private hasSample = false;
+  private readonly wingL: THREE.Object3D | null;
+  private readonly wingR: THREE.Object3D | null;
 
   constructor(
     readonly playerId: string,
     name: string,
     color: THREE.ColorRepresentation = DEFAULT_DUCK_COLOR,
+    cosmetics?: DuckCosmeticIds,
   ) {
     this.name = name;
-    this.mesh = buildDuckMesh(color);
+    this.mesh = buildDuckMesh(color, cosmetics);
     this.mesh.visible = false;
+    this.wingL = this.mesh.getObjectByName('wingL') ?? null;
+    this.wingR = this.mesh.getObjectByName('wingR') ?? null;
   }
 
   receive(x: number, z: number, hdg: number) {
@@ -55,6 +61,10 @@ export class GhostDuck {
     this.displayHdg += (this.targetHdg - this.displayHdg) * smoothing;
     this.mesh.position.set(this.displayX, 0, this.displayZ);
     this.mesh.rotation.y = -this.displayHdg;
+
+    const flap = Math.sin(nowMs * 0.004) * 0.12;
+    if (this.wingL) this.wingL.rotation.z = WING_BASE_Z + flap;
+    if (this.wingR) this.wingR.rotation.z = -WING_BASE_Z - flap;
   }
 
   get progressZ(): number {

@@ -44,6 +44,16 @@ export const DUCK_COLORS = [
 ] as const;
 export const DEFAULT_DUCK_COLOR = DUCK_COLORS[0];
 
+// Cosmetic slots — fixed id sets (not free text) so the server can validate
+// them the same way it validates color, and every client can render every
+// other player's picks without trusting arbitrary strings.
+export const HAT_IDS = ['none', 'tophat', 'cap', 'crown', 'party'] as const;
+export const NECKWEAR_IDS = ['none', 'bowtie', 'scarf', 'lei'] as const;
+export const ACCESSORY_IDS = ['none', 'sunglasses', 'flower', 'backpack'] as const;
+export const DEFAULT_HAT = HAT_IDS[0];
+export const DEFAULT_NECKWEAR = NECKWEAR_IDS[0];
+export const DEFAULT_ACCESSORY = ACCESSORY_IDS[0];
+
 // Environment decoration (purely cosmetic, generated deterministically from
 // the same seed so every client sees the same scenery — but never affects
 // collision/gameplay, so nothing here is transmitted over the network).
