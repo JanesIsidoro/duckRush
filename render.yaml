@@ -2,7 +2,7 @@ services:
   - type: web
     name: duck-rush
     env: node
-    plan: starter
+    plan: free
     region: oregon
     branch: main
     buildCommand: npm install && npm run build
