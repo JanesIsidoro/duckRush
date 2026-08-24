@@ -14,6 +14,7 @@ import { buildTrack } from '../game/TrackBuilder';
 import { Duck } from '../game/Duck';
 import { GhostDuck } from '../game/GhostDuck';
 import { CollisionSystem } from '../game/Collision';
+import { FoodSystem } from '../game/FoodSystem';
 import { checkDuckCollisions } from '../game/DuckCollision';
 import { ChaseCamera } from '../game/Camera';
 import { FinishLine } from '../game/FinishLine';
@@ -37,6 +38,10 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
   const hitFlash = el('div', 'hit-flash');
   overlay.appendChild(hitFlash);
   let hitFlashTimeout: number | undefined;
+
+  const boostFlash = el('div', 'boost-flash');
+  overlay.appendChild(boostFlash);
+  let boostFlashTimeout: number | undefined;
 
   const waitingBanner = el('div', 'hud', 'Finished! Waiting for others…');
   waitingBanner.style.top = 'auto';
@@ -66,6 +71,7 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
   }
 
   const collisions = new CollisionSystem(track.rocks);
+  const foodSystem = new FoodSystem(track.food);
   const finishLine = new FinishLine(trackMeshes.finishZ);
   const chaseCam = new ChaseCamera(rig.camera);
 
@@ -105,6 +111,16 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
         hitFlashTimeout = window.setTimeout(() => hitFlash.classList.remove('active'), 150);
       }
 
+      const eatenFood = foodSystem.check(duck);
+      if (eatenFood !== null) {
+        duck.applyFoodBoost(now);
+        trackMeshes.food.hide(eatenFood);
+        quackSynth.playPickup();
+        boostFlash.classList.add('active');
+        window.clearTimeout(boostFlashTimeout);
+        boostFlashTimeout = window.setTimeout(() => boostFlash.classList.remove('active'), 250);
+      }
+
       progressFill.style.width = `${Math.min(100, (duck.z / TRACK_LENGTH) * 100)}%`;
 
       if (now - lastSendAt >= sendIntervalMs) {
@@ -131,6 +147,7 @@ export function showRaceScreen(session: Session, msg: RaceStartMsg, input: Input
       coastSpeed *= Math.max(0, 1 - dt * FINISH_COAST_DECAY);
     }
 
+    trackMeshes.food.update(now);
     for (const ghost of ghosts.values()) ghost.update(dt, now);
 
     chaseCam.update(duck, dt);

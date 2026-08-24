@@ -59,6 +59,28 @@ export class QuackSynth {
     noise.stop(now + 0.15);
   }
 
+  // A short bright "ding" for grabbing food — an ascending sine chime,
+  // distinct from the honk so a pickup never reads as a collision.
+  playPickup(volume = 0.35) {
+    if (!this.ctx) this.unlock();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.setValueAtTime(700, now);
+    osc.frequency.exponentialRampToValueAtTime(1400, now + 0.09);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    osc.start(now);
+    osc.stop(now + 0.18);
+  }
+
   private noiseBuffer(ctx: AudioContext, duration: number): AudioBuffer {
     const length = Math.floor(ctx.sampleRate * duration);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);

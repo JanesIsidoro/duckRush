@@ -12,6 +12,8 @@ import {
   DEFAULT_NECKWEAR,
   DEFAULT_ACCESSORY,
   RIVER_DROP_SPEED_BOOST,
+  FOOD_SPEED_BOOST,
+  FOOD_BOOST_MS,
   isInRiverDrop,
   riverDropOffsetY,
 } from '@duckrush/shared';
@@ -95,6 +97,8 @@ export class Duck {
   private slowdownUntil = 0;
   private immuneUntil = 0;
   private lateralImpulse = 0;
+  private foodBoostMultiplier = 1;
+  private foodBoostUntil = 0;
   private readonly wingL: THREE.Object3D | null;
   private readonly wingR: THREE.Object3D | null;
 
@@ -127,9 +131,27 @@ export class Duck {
     this.lateralImpulse += awayFromX;
   }
 
+  // Eating food refreshes the boost window rather than stacking multipliers,
+  // so grabbing several in a row extends the speed-up instead of spiraling.
+  applyFoodBoost(
+    nowMs: number,
+    speedMultiplier: number = FOOD_SPEED_BOOST,
+    durationMs: number = FOOD_BOOST_MS,
+  ) {
+    this.foodBoostMultiplier = speedMultiplier;
+    this.foodBoostUntil = Math.max(this.foodBoostUntil, nowMs + durationMs);
+  }
+
+  isFoodBoosted(nowMs: number): boolean {
+    return nowMs < this.foodBoostUntil;
+  }
+
   update(dt: number, steer: number, nowMs: number) {
     if (nowMs >= this.slowdownUntil) {
       this.speedMultiplier = 1;
+    }
+    if (nowMs >= this.foodBoostUntil) {
+      this.foodBoostMultiplier = 1;
     }
 
     this.x += steer * LATERAL_SPEED * dt;
@@ -140,7 +162,7 @@ export class Duck {
     this.x = THREE.MathUtils.clamp(this.x, -halfWidth, halfWidth);
 
     const dropBoost = isInRiverDrop(this.z) ? RIVER_DROP_SPEED_BOOST : 1;
-    this.z += FORWARD_SPEED * this.speedMultiplier * dropBoost * dt;
+    this.z += FORWARD_SPEED * this.speedMultiplier * this.foodBoostMultiplier * dropBoost * dt;
 
     this.heading = THREE.MathUtils.lerp(this.heading, steer * 0.5, dt * 6);
 

@@ -1,19 +1,75 @@
 import * as THREE from 'three';
-import type { TrackData, BankDecorSpec, WaterfallSpec } from '@duckrush/shared';
+import type { TrackData, BankDecorSpec, WaterfallSpec, FoodSpec } from '@duckrush/shared';
 import {
   CLOUD_COUNT,
   LAKE_RADIUS,
   TRACK_LENGTH,
   BANK_DECOR_MAX_OFFSET,
+  FOOD_RADIUS,
   RIVER_DROP_Z,
   RIVER_DROP_LENGTH,
   RIVER_DROP_HEIGHT,
   riverDropOffsetY,
 } from '@duckrush/shared';
 
+const FOOD_FLOAT_HEIGHT = 0.35;
+
+// Wraps the food InstancedMesh so RaceScreen can bob uneaten pieces each
+// frame and pop one out of view the moment its duck eats it, without either
+// side needing to know about the other's InstancedMesh bookkeeping.
+export class FoodField {
+  private readonly mesh: THREE.InstancedMesh;
+  private readonly items: FoodSpec[];
+  private readonly dummy = new THREE.Object3D();
+  private readonly hidden = new Set<number>();
+
+  constructor(items: FoodSpec[]) {
+    this.items = items;
+    const geo = new THREE.TorusGeometry(FOOD_RADIUS, FOOD_RADIUS * 0.42, 8, 14);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.5 });
+    this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(items.length, 1));
+    items.forEach((item, i) => {
+      this.dummy.position.set(item.x, FOOD_FLOAT_HEIGHT, item.z);
+      this.dummy.rotation.set(Math.PI / 2, 0, 0);
+      this.dummy.updateMatrix();
+      this.mesh.setMatrixAt(i, this.dummy.matrix);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  get object(): THREE.Object3D {
+    return this.mesh;
+  }
+
+  hide(index: number) {
+    if (this.hidden.has(index)) return;
+    this.hidden.add(index);
+    this.dummy.position.set(0, -50, 0);
+    this.dummy.scale.setScalar(0.001);
+    this.dummy.updateMatrix();
+    this.mesh.setMatrixAt(index, this.dummy.matrix);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.dummy.scale.setScalar(1);
+  }
+
+  update(nowMs: number) {
+    for (let i = 0; i < this.items.length; i++) {
+      if (this.hidden.has(i)) continue;
+      const item = this.items[i];
+      const bob = Math.sin(nowMs * 0.003 + i) * 0.15;
+      this.dummy.position.set(item.x, FOOD_FLOAT_HEIGHT + bob, item.z);
+      this.dummy.rotation.set(Math.PI / 2, 0, nowMs * 0.0015 + i);
+      this.dummy.updateMatrix();
+      this.mesh.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 export interface TrackMeshes {
   group: THREE.Group;
   finishZ: number;
+  food: FoodField;
 }
 
 function buildTrees(trees: BankDecorSpec[]): THREE.Object3D[] {
@@ -252,6 +308,9 @@ export function buildTrack(track: TrackData): TrackMeshes {
   group.add(buildClouds());
   group.add(buildLake(track.length));
 
+  const food = new FoodField(track.food);
+  group.add(food.object);
+
   const finishGeo = new THREE.PlaneGeometry(track.width, 1.5);
   const finishMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
@@ -264,5 +323,5 @@ export function buildTrack(track: TrackData): TrackMeshes {
   finish.position.set(0, 0.05, track.length);
   group.add(finish);
 
-  return { group, finishZ: track.length };
+  return { group, finishZ: track.length, food };
 }

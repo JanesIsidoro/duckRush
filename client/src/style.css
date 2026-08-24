@@ -122,6 +122,20 @@ body {
   transition: none;
 }
 
+.boost-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 210, 60, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease-out;
+}
+
+.boost-flash.active {
+  opacity: 1;
+  transition: none;
+}
+
 .countdown-number {
   position: absolute;
   inset: 0;

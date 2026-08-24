@@ -18,6 +18,11 @@ import {
   RIVER_DROP_LENGTH,
   RIVER_DROP_HEIGHT,
   RIVER_DROP_SAFE_MARGIN,
+  FOOD_COUNT,
+  FOOD_MIN_GAP_Z,
+  FOOD_SAFE_START_Z,
+  FOOD_SAFE_END_MARGIN,
+  FOOD_NAVIGABLE_BAND,
 } from './constants';
 
 export interface RockSpec {
@@ -41,6 +46,11 @@ export interface WaterfallSpec {
   scale: number;
 }
 
+export interface FoodSpec {
+  x: number;
+  z: number;
+}
+
 export interface TrackData {
   seed: number;
   length: number;
@@ -49,6 +59,7 @@ export interface TrackData {
   trees: BankDecorSpec[];
   plants: BankDecorSpec[];
   waterfalls: WaterfallSpec[];
+  food: FoodSpec[];
 }
 
 function randomBankDecor(rng: () => number, minScale: number, maxScale: number): BankDecorSpec {
@@ -95,6 +106,17 @@ export function generateTrack(seed: number): TrackData {
     plants.push(randomBankDecor(rng, 0.4, 0.9));
   }
 
+  const food: FoodSpec[] = [];
+  let foodZ = FOOD_SAFE_START_Z;
+  const foodZLimit = TRACK_LENGTH - FOOD_SAFE_END_MARGIN;
+  for (let i = 0; i < FOOD_COUNT && foodZ < foodZLimit; i++) {
+    foodZ += FOOD_MIN_GAP_Z + rng() * FOOD_MIN_GAP_Z;
+    if (foodZ >= foodZLimit) break;
+    if (foodZ > dropStart && foodZ < dropEnd) continue; // don't spawn food into the falls
+    const x = (rng() - 0.5) * RIVER_WIDTH * FOOD_NAVIGABLE_BAND;
+    food.push({ x, z: foodZ });
+  }
+
   const waterfalls: WaterfallSpec[] = [];
   for (let i = 0; i < WATERFALL_COUNT; i++) {
     const segment = TRACK_LENGTH / (WATERFALL_COUNT + 1);
@@ -112,6 +134,7 @@ export function generateTrack(seed: number): TrackData {
     trees,
     plants,
     waterfalls,
+    food,
   };
 }
 

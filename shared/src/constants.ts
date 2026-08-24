@@ -74,6 +74,19 @@ export const RIVER_DROP_HEIGHT = 3.5; // world units the duck visually drops
 export const RIVER_DROP_SAFE_MARGIN = 12; // no rocks within this distance of the drop, either side
 export const RIVER_DROP_SPEED_BOOST = 1.5; // forward speed multiplier while falling
 
+// Food pickups: floating on the river, eating one gives a brief forward
+// speed boost. Spawned like rocks (increasing z with a random gap) so they
+// spread evenly down the course; overlapping a rock is fine — grabbing food
+// right next to a hazard is a reasonable risk/reward moment.
+export const FOOD_COUNT = 70;
+export const FOOD_MIN_GAP_Z = 6;
+export const FOOD_SAFE_START_Z = 10; // no food before this, gives players a moment to get going
+export const FOOD_SAFE_END_MARGIN = 15; // no food within this distance of the finish line
+export const FOOD_RADIUS = 0.5;
+export const FOOD_NAVIGABLE_BAND = 0.85; // fraction of river width food can spawn within
+export const FOOD_SPEED_BOOST = 1.6; // forward speed multiplier while boosted
+export const FOOD_BOOST_MS = 1800; // how long the boost lasts
+
 // The race ends by widening the river into a lake around the finish line.
 export const LAKE_RADIUS = RIVER_WIDTH * 1.5;
 // After crossing the finish line, the duck keeps gliding forward briefly
