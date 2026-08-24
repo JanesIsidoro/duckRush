@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import type { TrackData, BankDecorSpec, WaterfallSpec } from '@duckrush/shared';
-import { CLOUD_COUNT, LAKE_RADIUS, TRACK_LENGTH } from '@duckrush/shared';
+import {
+  CLOUD_COUNT,
+  LAKE_RADIUS,
+  TRACK_LENGTH,
+  BANK_DECOR_MAX_OFFSET,
+  RIVER_DROP_Z,
+  RIVER_DROP_LENGTH,
+  RIVER_DROP_HEIGHT,
+  riverDropOffsetY,
+} from '@duckrush/shared';
 
 export interface TrackMeshes {
   group: THREE.Group;
@@ -105,6 +114,56 @@ function buildWaterfalls(waterfalls: WaterfallSpec[], riverWidth: number): THREE
   return objects;
 }
 
+// The mid-course waterfall the duck actually falls down (see Duck.syncMesh /
+// riverDropOffsetY), as opposed to the purely cosmetic bank-side waterfalls
+// above. The chute mesh is bent with the same offset curve the duck follows
+// so the water surface and the duck's fall line up.
+function buildRiverDrop(riverWidth: number): THREE.Object3D[] {
+  const objects: THREE.Object3D[] = [];
+
+  const chuteGeo = new THREE.PlaneGeometry(riverWidth, RIVER_DROP_LENGTH, 1, 24);
+  const pos = chuteGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const localY = pos.getY(i);
+    const worldZ = RIVER_DROP_Z - localY;
+    pos.setZ(i, riverDropOffsetY(worldZ));
+  }
+  chuteGeo.computeVertexNormals();
+  const chuteMat = new THREE.MeshStandardMaterial({
+    color: 0xdff4ff,
+    transparent: true,
+    opacity: 0.85,
+    roughness: 0.15,
+  });
+  const chute = new THREE.Mesh(chuteGeo, chuteMat);
+  chute.rotation.x = -Math.PI / 2;
+  chute.position.set(0, 0.03, RIVER_DROP_Z);
+  objects.push(chute);
+
+  const foamMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.8,
+    roughness: 0.6,
+  });
+  const foam = new THREE.Mesh(new THREE.PlaneGeometry(riverWidth, RIVER_DROP_LENGTH * 0.5), foamMat);
+  foam.rotation.x = -Math.PI / 2;
+  foam.position.set(0, -RIVER_DROP_HEIGHT + 0.06, RIVER_DROP_Z);
+  objects.push(foam);
+
+  const cliffMat = new THREE.MeshStandardMaterial({ color: 0x6f6f68, roughness: 1 });
+  for (const side of [-1, 1] as const) {
+    const cliff = new THREE.Mesh(
+      new THREE.BoxGeometry(4, RIVER_DROP_HEIGHT + 1, RIVER_DROP_LENGTH + 2),
+      cliffMat,
+    );
+    cliff.position.set(side * (riverWidth / 2 + 2), -RIVER_DROP_HEIGHT / 2 + 0.5, RIVER_DROP_Z);
+    objects.push(cliff);
+  }
+
+  return objects;
+}
+
 function buildClouds(): THREE.Object3D {
   const geo = new THREE.IcosahedronGeometry(3, 0);
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
@@ -142,21 +201,34 @@ function buildLake(trackLength: number): THREE.Object3D {
 export function buildTrack(track: TrackData): TrackMeshes {
   const group = new THREE.Group();
 
-  const riverGeo = new THREE.PlaneGeometry(track.width, track.length + 40, 1, 1);
   const riverMat = new THREE.MeshStandardMaterial({ color: 0x2d7fd1, roughness: 0.35 });
-  const river = new THREE.Mesh(riverGeo, riverMat);
-  river.rotation.x = -Math.PI / 2;
-  river.position.set(0, 0, track.length / 2 - 20);
-  group.add(river);
+  const dropStart = RIVER_DROP_Z - RIVER_DROP_LENGTH / 2;
+  const dropEnd = RIVER_DROP_Z + RIVER_DROP_LENGTH / 2;
+  // Split around the waterfall's gorge instead of one flat plane, so the
+  // dip carved by buildRiverDrop() is actually visible rather than
+  // masked by a flat water surface passing straight through it.
+  for (const [zFrom, zTo] of [
+    [-40, dropStart],
+    [dropEnd, track.length],
+  ] as const) {
+    const riverGeo = new THREE.PlaneGeometry(track.width, zTo - zFrom, 1, 1);
+    const river = new THREE.Mesh(riverGeo, riverMat);
+    river.rotation.x = -Math.PI / 2;
+    river.position.set(0, 0, (zFrom + zTo) / 2);
+    group.add(river);
+  }
 
-  const bankGeo = new THREE.PlaneGeometry(20, track.length + 40, 1, 1);
+  // Wide enough to hold the forest — trees spawn up to BANK_DECOR_MAX_OFFSET
+  // back from the water, plus a little margin so none hang off the edge.
+  const bankWidth = BANK_DECOR_MAX_OFFSET + 6;
+  const bankGeo = new THREE.PlaneGeometry(bankWidth, track.length + 40, 1, 1);
   const bankMat = new THREE.MeshStandardMaterial({ color: 0x4caf50, roughness: 0.9 });
   const leftBank = new THREE.Mesh(bankGeo, bankMat);
   leftBank.rotation.x = -Math.PI / 2;
-  leftBank.position.set(-track.width / 2 - 10 + 0.05, -0.01, track.length / 2 - 20);
+  leftBank.position.set(-track.width / 2 - bankWidth / 2 + 0.05, -0.01, track.length / 2 - 20);
   group.add(leftBank);
   const rightBank = leftBank.clone();
-  rightBank.position.x = track.width / 2 + 10 - 0.05;
+  rightBank.position.x = track.width / 2 + bankWidth / 2 - 0.05;
   group.add(rightBank);
 
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
@@ -176,6 +248,7 @@ export function buildTrack(track: TrackData): TrackMeshes {
   for (const obj of buildTrees(track.trees)) group.add(obj);
   group.add(buildPlants(track.plants));
   for (const obj of buildWaterfalls(track.waterfalls, track.width)) group.add(obj);
+  for (const obj of buildRiverDrop(track.width)) group.add(obj);
   group.add(buildClouds());
   group.add(buildLake(track.length));
 

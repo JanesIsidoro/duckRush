@@ -11,6 +11,9 @@ import {
   DEFAULT_HAT,
   DEFAULT_NECKWEAR,
   DEFAULT_ACCESSORY,
+  RIVER_DROP_SPEED_BOOST,
+  isInRiverDrop,
+  riverDropOffsetY,
 } from '@duckrush/shared';
 import { buildAccessory, buildHat, buildNeckwear, EYE_POSITIONS } from './DuckAccessories';
 
@@ -136,7 +139,8 @@ export class Duck {
     const halfWidth = RIVER_WIDTH / 2 - DUCK_RADIUS;
     this.x = THREE.MathUtils.clamp(this.x, -halfWidth, halfWidth);
 
-    this.z += FORWARD_SPEED * this.speedMultiplier * dt;
+    const dropBoost = isInRiverDrop(this.z) ? RIVER_DROP_SPEED_BOOST : 1;
+    this.z += FORWARD_SPEED * this.speedMultiplier * dropBoost * dt;
 
     this.heading = THREE.MathUtils.lerp(this.heading, steer * 0.5, dt * 6);
 
@@ -160,7 +164,9 @@ export class Duck {
   }
 
   private syncMesh() {
-    this.mesh.position.set(this.x, 0, this.z);
+    const dropY = riverDropOffsetY(this.z);
+    this.mesh.position.set(this.x, dropY, this.z);
     this.mesh.rotation.y = -this.heading;
+    this.mesh.rotation.x = THREE.MathUtils.clamp(-dropY * 0.08, -0.5, 0.5);
   }
 }

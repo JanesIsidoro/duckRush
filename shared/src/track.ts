@@ -14,6 +14,10 @@ import {
   WATERFALL_COUNT,
   BANK_DECOR_MIN_OFFSET,
   BANK_DECOR_MAX_OFFSET,
+  RIVER_DROP_Z,
+  RIVER_DROP_LENGTH,
+  RIVER_DROP_HEIGHT,
+  RIVER_DROP_SAFE_MARGIN,
 } from './constants';
 
 export interface RockSpec {
@@ -69,10 +73,13 @@ export function generateTrack(seed: number): TrackData {
 
   let z = ROCK_SAFE_START_Z;
   const zLimit = TRACK_LENGTH - ROCK_SAFE_END_MARGIN;
+  const dropStart = RIVER_DROP_Z - RIVER_DROP_LENGTH / 2 - RIVER_DROP_SAFE_MARGIN;
+  const dropEnd = RIVER_DROP_Z + RIVER_DROP_LENGTH / 2 + RIVER_DROP_SAFE_MARGIN;
 
   for (let i = 0; i < ROCK_COUNT && z < zLimit; i++) {
     z += ROCK_MIN_GAP_Z + rng() * ROCK_MIN_GAP_Z;
     if (z >= zLimit) break;
+    if (z > dropStart && z < dropEnd) continue; // keep the waterfall clear of rocks
     const x = (rng() - 0.5) * RIVER_WIDTH * ROCK_NAVIGABLE_BAND;
     const radius = ROCK_MIN_RADIUS + rng() * (ROCK_MAX_RADIUS - ROCK_MIN_RADIUS);
     rocks.push({ x, z, radius });
@@ -106,4 +113,20 @@ export function generateTrack(seed: number): TrackData {
     plants,
     waterfalls,
   };
+}
+
+// Shared by the local duck and every ghost duck so everyone dips through the
+// mid-course waterfall at the exact same z range, no matter which client is
+// simulating them.
+export function isInRiverDrop(z: number): boolean {
+  return z > RIVER_DROP_Z - RIVER_DROP_LENGTH / 2 && z < RIVER_DROP_Z + RIVER_DROP_LENGTH / 2;
+}
+
+// A smooth 0 -> -height -> 0 arc: the duck sinks over the first half of the
+// drop and rises back to river level (a "splashdown") over the second half.
+export function riverDropOffsetY(z: number): number {
+  const start = RIVER_DROP_Z - RIVER_DROP_LENGTH / 2;
+  if (z <= start || z >= start + RIVER_DROP_LENGTH) return 0;
+  const t = (z - start) / RIVER_DROP_LENGTH;
+  return -RIVER_DROP_HEIGHT * Math.sin(t * Math.PI);
 }

@@ -1,9 +1,9 @@
 // World / track dimensions (arbitrary Three.js units, roughly meters)
-export const RIVER_WIDTH = 12;
-export const TRACK_LENGTH = 400;
+export const RIVER_WIDTH = 20;
+export const TRACK_LENGTH = 600;
 
 // Rock generation
-export const ROCK_COUNT = 60;
+export const ROCK_COUNT = 100;
 export const ROCK_MIN_GAP_Z = 5;
 export const ROCK_SAFE_START_Z = 20; // no rocks before this, gives players time to react
 export const ROCK_SAFE_END_MARGIN = 15; // no rocks within this distance of the finish line
@@ -57,12 +57,22 @@ export const DEFAULT_ACCESSORY = ACCESSORY_IDS[0];
 // Environment decoration (purely cosmetic, generated deterministically from
 // the same seed so every client sees the same scenery — but never affects
 // collision/gameplay, so nothing here is transmitted over the network).
-export const TREE_COUNT = 90;
-export const PLANT_COUNT = 140;
+export const TREE_COUNT = 480;
+export const PLANT_COUNT = 380;
 export const WATERFALL_COUNT = 5;
 export const CLOUD_COUNT = 14;
 export const BANK_DECOR_MIN_OFFSET = 1.5; // gap from the water's edge
-export const BANK_DECOR_MAX_OFFSET = 9;
+export const BANK_DECOR_MAX_OFFSET = 24; // how deep the forest runs back from the bank
+
+// Mid-course waterfall: the river drops down a short cliff partway through
+// the run. Fixed (not seeded) since every client must render it in the same
+// spot; rocks steer clear of it (see ROCK generation) so it stays a fun
+// "whee, falling" moment rather than a hazard to dodge.
+export const RIVER_DROP_Z = TRACK_LENGTH * 0.5;
+export const RIVER_DROP_LENGTH = 8; // z-span the duck spends falling
+export const RIVER_DROP_HEIGHT = 3.5; // world units the duck visually drops
+export const RIVER_DROP_SAFE_MARGIN = 12; // no rocks within this distance of the drop, either side
+export const RIVER_DROP_SPEED_BOOST = 1.5; // forward speed multiplier while falling
 
 // The race ends by widening the river into a lake around the finish line.
 export const LAKE_RADIUS = RIVER_WIDTH * 1.5;
@@ -75,5 +85,5 @@ export const FINISH_COAST_DECAY = 1.4; // higher = stops sooner
 export const RACE_UPDATE_HZ = 10;
 export const RACE_TIMEOUT_MS = 3 * 60 * 1000;
 export const COUNTDOWN_LEAD_MS = 3500;
-export const MAX_PLAYERS_PER_ROOM = 8;
+export const MAX_PLAYERS_PER_ROOM = 30;
 export const ROOM_IDLE_TIMEOUT_MS = 30 * 60 * 1000;

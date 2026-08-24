@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DEFAULT_DUCK_COLOR } from '@duckrush/shared';
+import { DEFAULT_DUCK_COLOR, riverDropOffsetY } from '@duckrush/shared';
 import type { DuckCosmeticIds } from './Duck';
 import { buildDuckMesh, WING_BASE_Z } from './Duck';
 
@@ -59,8 +59,10 @@ export class GhostDuck {
     this.displayX += (this.targetX - this.displayX) * smoothing;
     this.displayZ += (this.targetZ - this.displayZ) * smoothing;
     this.displayHdg += (this.targetHdg - this.displayHdg) * smoothing;
-    this.mesh.position.set(this.displayX, 0, this.displayZ);
+    const dropY = riverDropOffsetY(this.displayZ);
+    this.mesh.position.set(this.displayX, dropY, this.displayZ);
     this.mesh.rotation.y = -this.displayHdg;
+    this.mesh.rotation.x = THREE.MathUtils.clamp(-dropY * 0.08, -0.5, 0.5);
 
     const flap = Math.sin(nowMs * 0.004) * 0.12;
     if (this.wingL) this.wingL.rotation.z = WING_BASE_Z + flap;
