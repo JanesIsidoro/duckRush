@@ -14,6 +14,12 @@ import type { Session } from '../net/session';
 import { clearOverlay, el, getOverlay } from '../ui/overlay';
 import { showLobbyScreen } from './LobbyScreen';
 
+// Present only when this tab was opened by gamepoolhub's party-vote handoff
+// (window.open(gameUrl + '?hubOrigin=...')). Used to report the created
+// room's join URL back to the hub so voters can be auto-redirected without
+// scanning a new QR code. Absent on a normal, direct visit.
+const hubOrigin = new URLSearchParams(window.location.search).get('hubOrigin');
+
 const NAME_STORAGE_KEY = 'duckrush:name';
 const COLOR_STORAGE_KEY = 'duckrush:color';
 const HAT_STORAGE_KEY = 'duckrush:hat';
@@ -231,6 +237,18 @@ export function showLandingScreen(joinCode?: string) {
         room: response.room,
         qrDataUrl: response.qrDataUrl,
       };
+
+      if (!joinCode && hubOrigin) {
+        window.opener?.postMessage(
+          {
+            type: 'GAMEPOOLHUB_ROOM_CREATED',
+            roomCode: session.room.code,
+            joinUrl: `${window.location.origin}/join/${session.room.code}`,
+          },
+          hubOrigin
+        );
+      }
+
       showLobbyScreen(session);
     } catch (err) {
       status.textContent = err instanceof Error ? err.message : 'Connection failed.';
