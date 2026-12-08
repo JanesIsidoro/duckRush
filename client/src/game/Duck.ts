@@ -106,10 +106,12 @@ export class Duck {
     startZ = 0,
     color: THREE.ColorRepresentation = DEFAULT_DUCK_COLOR,
     cosmetics?: DuckCosmeticIds,
+    startX = 0,
   ) {
     this.mesh = buildDuckMesh(color, cosmetics);
     this.wingL = this.mesh.getObjectByName('wingL') ?? null;
     this.wingR = this.mesh.getObjectByName('wingR') ?? null;
+    this.x = startX;
     this.z = startZ;
     this.syncMesh();
   }

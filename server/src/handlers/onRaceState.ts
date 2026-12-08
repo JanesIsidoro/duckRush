@@ -13,13 +13,11 @@ export function onRaceUpdate(
   room.relayRaceUpdate(ctx.playerId, msg);
 }
 
-export function onFinish(
-  ctx: ConnectionContext,
-  msg: Extract<ClientMessage, { type: 'finish' }>,
-  roomManager: RoomManager,
-) {
+// The finish time is measured by the server (see Room.recordFinish), so the
+// message carries no payload worth trusting.
+export function onFinish(ctx: ConnectionContext, roomManager: RoomManager) {
   if (!ctx.roomCode || !ctx.playerId) return;
   const room = roomManager.getRoom(ctx.roomCode);
   if (!room) return;
-  room.recordFinish(ctx.playerId, msg.finishTimeMs);
+  room.recordFinish(ctx.playerId);
 }

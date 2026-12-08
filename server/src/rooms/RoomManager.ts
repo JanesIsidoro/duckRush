@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import type { DuckCosmetics, RoomCode } from '@duckrush/shared';
+import type { RoomCode } from '@duckrush/shared';
 import { randomSeed, ROOM_IDLE_TIMEOUT_MS } from '@duckrush/shared';
 import { Room } from './Room';
 import { generateRoomCode } from './roomCode';
@@ -11,12 +11,12 @@ export class RoomManager {
   private readonly rooms = new Map<RoomCode, Room>();
   private cleanupTimer: NodeJS.Timeout | null = null;
 
-  createRoom(hostWs: WebSocket, hostName: string, hostCosmetics: DuckCosmetics): Room {
+  createRoom(hostWs: WebSocket): Room {
     let code = generateRoomCode();
     while (this.rooms.has(code)) {
       code = generateRoomCode();
     }
-    const room = new Room(code, randomSeed(), hostWs, hostName, hostCosmetics);
+    const room = new Room(code, randomSeed(), hostWs);
     this.rooms.set(code, room);
     logger.info(`room created: ${code}`);
     return room;

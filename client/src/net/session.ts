@@ -8,6 +8,7 @@ export interface Session {
   playerId: string;
   room: RoomSnapshot;
   qrDataUrl?: string;
+  joinUrl?: string;
 }
 
 export function isHost(session: Session): boolean {

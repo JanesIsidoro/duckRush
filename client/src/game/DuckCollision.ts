@@ -4,6 +4,7 @@ import {
   DUCK_HIT_SLOWDOWN_MS,
   DUCK_HIT_LATERAL_IMPULSE,
   DUCK_HIT_IMMUNITY_MS,
+  DUCK_COLLISION_GRACE_Z,
 } from '@duckrush/shared';
 import type { Duck } from './Duck';
 import type { GhostDuck } from './GhostDuck';
@@ -21,9 +22,12 @@ export function checkDuckCollisions(
   nowMs: number,
 ): boolean {
   if (!duck.canBeHit(nowMs)) return false;
+  // Everyone starts side by side (overlapping in big rooms): no bumping
+  // until the pack has had a moment to spread out.
+  if (duck.z < DUCK_COLLISION_GRACE_Z) return false;
 
   for (const ghost of ghosts) {
-    if (!ghost.isVisible) continue;
+    if (!ghost.isVisible || ghost.z < DUCK_COLLISION_GRACE_Z) continue;
     const dx = duck.x - ghost.x;
     const dz = duck.z - ghost.z;
     const dist = Math.hypot(dx, dz);

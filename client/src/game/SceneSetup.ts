@@ -8,14 +8,25 @@ export interface SceneRig {
   dispose: () => void;
 }
 
-export function createSceneRig(canvas: HTMLCanvasElement): SceneRig {
-  const renderer = new THREE.WebGLRenderer({
+// One renderer per canvas for the page's lifetime: "Play again" builds a
+// new scene for each race, and re-creating WebGLRenderers on the same canvas
+// is fragile (they would share one GL context).
+let sharedRenderer: THREE.WebGLRenderer | null = null;
+
+function getRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+  if (sharedRenderer && sharedRenderer.domElement === canvas) return sharedRenderer;
+  sharedRenderer = new THREE.WebGLRenderer({
     canvas,
     antialias: false,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = false;
+  sharedRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  sharedRenderer.shadowMap.enabled = false;
+  return sharedRenderer;
+}
+
+export function createSceneRig(canvas: HTMLCanvasElement): SceneRig {
+  const renderer = getRenderer(canvas);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x8fd3ff);
@@ -46,7 +57,14 @@ export function createSceneRig(canvas: HTMLCanvasElement): SceneRig {
 
   function dispose() {
     window.removeEventListener('resize', resize);
-    renderer.dispose();
+    scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      mesh.geometry?.dispose();
+      const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+      else mat?.dispose();
+    });
+    renderer.renderLists.dispose();
   }
 
   return { renderer, scene, camera, resize, dispose };

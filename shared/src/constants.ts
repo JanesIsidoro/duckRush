@@ -100,3 +100,14 @@ export const RACE_TIMEOUT_MS = 3 * 60 * 1000;
 export const COUNTDOWN_LEAD_MS = 3500;
 export const MAX_PLAYERS_PER_ROOM = 30;
 export const ROOM_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+
+// Race end: once the first duck crosses the line, everyone else gets this
+// long to finish before the server closes the race and publishes results.
+export const FINISH_GRACE_MS = 20_000;
+// How often the server broadcasts the authoritative live standings.
+export const STANDINGS_HZ = 4;
+// Ducks start side by side (overlapping when the room is big), so duck-vs-
+// duck bumps are disabled until everyone has spread out a little.
+export const DUCK_COLLISION_GRACE_Z = 15;
+// Max gap between neighbouring start lanes (shrinks when many players join).
+export const LANE_MAX_SPACING = 1.8;

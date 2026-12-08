@@ -35,6 +35,23 @@ export class GhostDuck {
     this.wingR = this.mesh.getObjectByName('wingR') ?? null;
   }
 
+  // Puts the duck on its start lane before any network sample arrives, so
+  // every racer is visible lined up during the countdown.
+  place(x: number, z: number) {
+    this.targetX = this.displayX = x;
+    this.targetZ = this.displayZ = z;
+    this.targetHdg = this.displayHdg = 0;
+    this.lastReceivedAt = performance.now();
+    this.hasSample = true;
+    this.mesh.visible = true;
+    this.mesh.position.set(x, 0, z);
+  }
+
+  // Keeps the last sample alive (used while waiting for the start signal).
+  keepAlive() {
+    this.lastReceivedAt = performance.now();
+  }
+
   receive(x: number, z: number, hdg: number) {
     this.targetX = x;
     this.targetZ = z;

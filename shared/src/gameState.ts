@@ -3,6 +3,7 @@ export type RoomCode = string; // e.g. "QK3F"
 
 export type RoomPhase = 'lobby' | 'countdown' | 'racing' | 'results';
 
+// Racers only — the host is a spectator screen and never appears here.
 export interface PlayerInfo {
   id: PlayerId;
   name: string;
@@ -10,7 +11,6 @@ export interface PlayerInfo {
   hat: string;
   neckwear: string;
   accessory: string;
-  isHost: boolean;
   connected: boolean;
   ready: boolean;
 }
@@ -26,6 +26,16 @@ export interface RoomSnapshot {
 export interface RaceResultEntry {
   playerId: PlayerId;
   name: string;
+  color: string;
   finishTimeMs: number | null; // null = did not finish (DNF)
+  distance: number; // last known z (for DNF ordering / display)
   rank: number;
+}
+
+export interface StandingEntry {
+  playerId: PlayerId;
+  z: number;
+  finished: boolean;
+  finishTimeMs: number | null;
+  connected: boolean;
 }

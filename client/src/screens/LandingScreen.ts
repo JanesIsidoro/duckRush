@@ -13,6 +13,7 @@ import { SocketClient } from '../net/SocketClient';
 import type { Session } from '../net/session';
 import { clearOverlay, el, getOverlay } from '../ui/overlay';
 import { showLobbyScreen } from './LobbyScreen';
+import { showHostLobbyScreen } from './HostLobbyScreen';
 
 // Present only when this tab was opened by gamepoolhub's party-vote handoff
 // (window.open(gameUrl + '?hubOrigin=...')). Used to report the created
@@ -116,13 +117,105 @@ function buildChipRow(
   };
 }
 
-export function showLandingScreen(joinCode?: string) {
+// The host is a spectator "TV" screen: no name, no duck — it just creates
+// the room and shows the QR code, the race and the results.
+function showHostLanding() {
   clearOverlay();
   const overlay = getOverlay();
   const panel = el('div', 'centered-panel');
-  const heading = joinCode
-    ? `<h1>🦆 Join Race</h1><p>Room <strong>${joinCode}</strong> — enter a name to join.</p>`
-    : `<h1>🦆 Duck Rush</h1><p>Host a new race and invite friends by QR code.</p>`;
+  const card = el(
+    'div',
+    'panel-card',
+    `<h1>🦆 Duck Rush</h1><p>Open this on a big screen (TV / laptop). It shows the QR code, the live race and the champion — players race on their phones.</p>`,
+  );
+  panel.appendChild(card);
+
+  const hostBtn = el('button', 'btn', '📺 Host a Race');
+  card.appendChild(hostBtn);
+
+  const status = el('p', '', '');
+  status.style.cssText = 'margin:10px 0 0;font-size:12px;min-height:16px;';
+  card.appendChild(status);
+
+  const joinLabel = el('p', '', 'Got a room code? Join as a racer:');
+  joinLabel.style.cssText = 'font-size:12px;opacity:0.75;margin:18px 0 6px;';
+  card.appendChild(joinLabel);
+  const joinRow = el('div', '');
+  joinRow.style.cssText = 'display:flex;gap:8px;';
+  const codeInput = el('input', '') as HTMLInputElement;
+  codeInput.placeholder = 'CODE';
+  codeInput.maxLength = 8;
+  codeInput.style.cssText =
+    'flex:1;min-width:0;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);' +
+    'background:rgba(255,255,255,0.08);color:#fff;font-size:16px;text-transform:uppercase;letter-spacing:2px;';
+  const joinBtn = el('button', 'btn secondary', 'Join');
+  joinBtn.style.cssText = 'width:auto;margin-top:0;';
+  joinRow.append(codeInput, joinBtn);
+  card.appendChild(joinRow);
+  const goJoin = () => {
+    const code = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code) window.location.href = `${window.location.origin}/join/${code}`;
+  };
+  joinBtn.addEventListener('click', goJoin);
+  codeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') goJoin();
+  });
+
+  overlay.appendChild(panel);
+
+  hostBtn.addEventListener('click', async () => {
+    hostBtn.setAttribute('disabled', 'true');
+    status.textContent = 'Connecting…';
+    const socket = new SocketClient();
+    try {
+      await socket.connect();
+      status.textContent = 'Creating room…';
+      const responsePromise = waitForOneOf(socket, ['joined', 'errorMsg']);
+      socket.send({ type: 'createRoom' });
+      const response = await responsePromise;
+      if (response.type === 'errorMsg') {
+        status.textContent = response.message;
+        hostBtn.removeAttribute('disabled');
+        socket.close();
+        return;
+      }
+
+      const session: Session = {
+        socket,
+        playerId: response.playerId,
+        room: response.room,
+        qrDataUrl: response.qrDataUrl,
+        joinUrl: response.joinUrl,
+      };
+
+      if (hubOrigin) {
+        window.opener?.postMessage(
+          {
+            type: 'GAMEPOOLHUB_ROOM_CREATED',
+            roomCode: session.room.code,
+            joinUrl: `${window.location.origin}/join/${session.room.code}`,
+          },
+          hubOrigin,
+        );
+      }
+
+      showHostLobbyScreen(session);
+    } catch (err) {
+      status.textContent = err instanceof Error ? err.message : 'Connection failed.';
+      hostBtn.removeAttribute('disabled');
+    }
+  });
+}
+
+export function showLandingScreen(joinCode?: string) {
+  if (!joinCode) {
+    showHostLanding();
+    return;
+  }
+  clearOverlay();
+  const overlay = getOverlay();
+  const panel = el('div', 'centered-panel');
+  const heading = `<h1>🦆 Join Race</h1><p>Room <strong>${joinCode}</strong> — enter a name to join.</p>`;
   panel.appendChild(el('div', 'panel-card', heading));
   const card = panel.querySelector('.panel-card')!;
 
@@ -189,7 +282,7 @@ export function showLandingScreen(joinCode?: string) {
     DEFAULT_ACCESSORY,
   );
 
-  const submitBtn = el('button', 'btn', joinCode ? 'Join Race' : 'Host a Race');
+  const submitBtn = el('button', 'btn', 'Join Race');
   card.appendChild(submitBtn);
 
   const status = el('p', '', '');
@@ -207,7 +300,7 @@ export function showLandingScreen(joinCode?: string) {
     const socket = new SocketClient();
     try {
       await socket.connect();
-      status.textContent = joinCode ? 'Joining room…' : 'Creating room…';
+      status.textContent = 'Joining room…';
 
       const cosmetics = {
         color: selectedColor,
@@ -217,11 +310,7 @@ export function showLandingScreen(joinCode?: string) {
       };
 
       const responsePromise = waitForOneOf(socket, ['joined', 'errorMsg']);
-      if (joinCode) {
-        socket.send({ type: 'joinRoom', code: joinCode, name, ...cosmetics });
-      } else {
-        socket.send({ type: 'createRoom', name, ...cosmetics });
-      }
+      socket.send({ type: 'joinRoom', code: joinCode, name, ...cosmetics });
       const response = await responsePromise;
 
       if (response.type === 'errorMsg') {
@@ -237,17 +326,6 @@ export function showLandingScreen(joinCode?: string) {
         room: response.room,
         qrDataUrl: response.qrDataUrl,
       };
-
-      if (!joinCode && hubOrigin) {
-        window.opener?.postMessage(
-          {
-            type: 'GAMEPOOLHUB_ROOM_CREATED',
-            roomCode: session.room.code,
-            joinUrl: `${window.location.origin}/join/${session.room.code}`,
-          },
-          hubOrigin
-        );
-      }
 
       showLobbyScreen(session);
     } catch (err) {

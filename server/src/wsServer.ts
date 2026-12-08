@@ -8,6 +8,7 @@ import { onJoinRoom } from './handlers/onJoinRoom';
 import { onStartRace } from './handlers/onStartRace';
 import { onPlayerReady } from './handlers/onPlayerReady';
 import { onRaceUpdate, onFinish } from './handlers/onRaceState';
+import { onResetRoom } from './handlers/onResetRoom';
 import { logger } from './logger';
 
 function resolveBaseUrl(req: IncomingMessage): string {
@@ -45,7 +46,7 @@ export function attachWebSocketServer(httpServer: HttpServer): RoomManager {
       try {
         switch (msg.type) {
           case 'createRoom':
-            await onCreateRoom(ws, ctx, msg, roomManager);
+            await onCreateRoom(ws, ctx, roomManager);
             break;
           case 'joinRoom':
             onJoinRoom(ws, ctx, msg, roomManager);
@@ -56,11 +57,14 @@ export function attachWebSocketServer(httpServer: HttpServer): RoomManager {
           case 'startRace':
             onStartRace(ctx, roomManager);
             break;
+          case 'resetRoom':
+            onResetRoom(ctx, roomManager);
+            break;
           case 'raceUpdate':
             onRaceUpdate(ctx, msg, roomManager);
             break;
           case 'finish':
-            onFinish(ctx, msg, roomManager);
+            onFinish(ctx, roomManager);
             break;
           case 'ping':
             ws.send(JSON.stringify({ type: 'pong' }));
@@ -75,8 +79,8 @@ export function attachWebSocketServer(httpServer: HttpServer): RoomManager {
       if (!ctx.roomCode || !ctx.playerId) return;
       const room = roomManager.getRoom(ctx.roomCode);
       if (!room) return;
-      room.removePlayer(ctx.playerId);
-      room.broadcastRoomUpdate();
+      const hostLeft = room.removeConnection(ctx.playerId);
+      if (hostLeft) roomManager.removeRoom(room.code);
     });
   });
 
